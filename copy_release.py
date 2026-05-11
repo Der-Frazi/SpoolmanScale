@@ -10,20 +10,23 @@ def copy_release_files(source, target, env):
     project_dir = env.subst("$PROJECT_DIR")
     src_dir = os.path.join(project_dir, "src")
 
-    # Versionsnummer aus main.cpp lesen
-    main_cpp = os.path.join(src_dir, "main.cpp")
+    # Read version from version.h
     version = "unknown"
-    if os.path.exists(main_cpp):
-        with open(main_cpp, "r") as f:
-            for line in f:
-                m = re.search(r'#define FW_VERSION\s+"([^"]+)"', line)
-                if m:
-                    version = m.group(1)
-                    break
+    for filename in ["version.h", "main.cpp"]:
+        path = os.path.join(src_dir, filename)
+        if os.path.exists(path):
+            with open(path, "r") as f:
+                for line in f:
+                    m = re.search(r'#define FW_VERSION\s+"([^"]+)"', line)
+                    if m:
+                        version = m.group(1)
+                        break
+        if version != "unknown":
+            break
 
     print(f"copy_release: version = {version}")
 
-    # Ordnerstruktur anlegen
+    # Build folder structure
     release_base    = os.path.join(project_dir, "releases", version)
     webflasher_dir  = os.path.join(release_base, "webflasher")
     ota_github_dir  = os.path.join(release_base, "ota_github")
@@ -34,7 +37,7 @@ def copy_release_files(source, target, env):
     for d in [webflasher_dir, ota_github_dir, ota_browser_dir, source_dir, fonts_dir]:
         os.makedirs(d, exist_ok=True)
 
-    # Webflasher — alle drei Binaries
+    # Webflasher binaries
     for src_name, dst_name in [
         ("bootloader.bin", "bootloader.bin"),
         ("partitions.bin", "partitions.bin"),
@@ -55,27 +58,27 @@ def copy_release_files(source, target, env):
         shutil.copy2(firmware_bin, os.path.join(ota_github_dir, "SpoolmanScale.bin"))
         print(f"copy_release: -> ota_github/SpoolmanScale.bin")
 
-    # OTA Browser (mit Versionsnummer)
+    # OTA Browser (with version in filename)
     browser_filename = f"SpoolmanScale_{version}.bin"
     if os.path.exists(firmware_bin):
         shutil.copy2(firmware_bin, os.path.join(ota_browser_dir, browser_filename))
         print(f"copy_release: -> ota_browser/{browser_filename}")
 
-    # Quellcode
-    for f in ["main.cpp", "lang.cpp", "lang.h", "lv_conf.h"]:
+    # Source files
+    for f in ["main.cpp", "lang.cpp", "lang.h", "lv_conf.h", "version.h", "ui_webserver.h", "ui_webserver.cpp", "scale.h", "scale.cpp", "nfc.h", "nfc.cpp", "bambu_blacklist.h"]:
         src = os.path.join(src_dir, f)
         if os.path.exists(src):
             shutil.copy2(src, os.path.join(source_dir, f))
             print(f"copy_release: -> source/{f}")
 
-    # Build-Scripts + Config
+    # Build scripts and config
     for f in ["platformio.ini", "copy_release.py", "partitions.csv"]:
         src = os.path.join(project_dir, f)
         if os.path.exists(src):
             shutil.copy2(src, os.path.join(source_dir, f))
             print(f"copy_release: -> source/{f}")
 
-    # Custom Fonts
+    # Custom fonts
     lvgl_fonts_src = os.path.join(src_dir, "fonts")
     if os.path.exists(lvgl_fonts_src):
         copied = 0
@@ -85,7 +88,7 @@ def copy_release_files(source, target, env):
                 copied += 1
         print(f"copy_release: -> source/fonts/ ({copied} files)")
 
-    # manifest.json updaten + in Release-Ordner kopieren
+    # Update manifest.json and copy to release folder
     manifest_path = os.path.join(project_dir, "manifest.json")
     if os.path.exists(manifest_path):
         with open(manifest_path, "r") as f:
